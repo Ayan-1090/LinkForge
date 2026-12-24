@@ -1,57 +1,47 @@
 # LinkForge
 
-LinkForge is a full-stack JavaScript project with a React frontend and an Express.js backend. React renders the user interface in the browser. Express runs on Node.js and handles HTTP requests from the frontend.
+LinkForge turns long HTTP and HTTPS URLs into short links. Paste a destination into the React app, create a link, then copy it and open it in another tab. Express records each redirect.
+
+**Links and click counts live in memory.** Restarting the API clears them. Localhost links only work on the computer running the server.
 
 ## Local development
 
-This is a proposed setup. The workspace currently contains only this README. The commands below assume each app has its own `package.json` with a `dev` script.
+Use Node.js 22.12+ and npm. Run these commands from the repository root.
 
-### Suggested project structure
-
-```text
-LinkForge/
-├── client/          # React frontend
-│   ├── src/
-│   └── package.json
-├── server/          # Express API
-│   ├── src/
-│   └── package.json
-└── README.md
-```
-
-### Prerequisites
-
-Install a supported [Node.js LTS release](https://nodejs.org/) with npm. Check that both commands are available.
-
-```sh
-node --version
-npm --version
-```
-
-### Start the apps
-
-Once both apps are in place, open two terminals in the project root.
-
-**1. Start the Express API** in the first terminal.
-
-```sh
-cd server
+~~~sh
 npm install
 npm run dev
-```
+~~~
 
-**2. Start the React frontend** in the second terminal.
+Open the URL Vite prints (usually http://localhost:5173). Vite forwards requests under `/api` and `/s` to Express on port 3000. The frontend lives in `web/src/` and the API in `server/src/`.
 
-```sh
-cd client
-npm install
-npm run dev
-```
+To serve both from Express, stop the development servers and run the following.
 
-Open the local URL printed by the frontend development server. Keep both terminals running while you work. Press `Ctrl+C` in each terminal to stop the apps.
+~~~sh
+npm run build
+npm start
+~~~
 
-### Connect the frontend to the API
+Open http://localhost:3000. Rebuild after editing the frontend to refresh `web/dist/`. Set `PORT` to change the Express port and `BASE_URL` to set the origin for generated links, such as `https://go.example.org`. That origin must route `/s/` requests to this server.
 
-Configure the frontend's API base URL or development proxy to point to the address where Express is listening. For example, if Express listens on port `3000`, the local API origin is `http://localhost:3000`.
+## API
 
-To check the connection, open the browser's Network panel and trigger an action that calls the API. Verify that the request reaches the expected route and returns the expected response.
+| Request | Result |
+| --- | --- |
+| `POST /api/links` | Send JSON `{"url":"https://example.org/article"}` with Content-Type `application/json`. Returns 201. |
+| `GET /api/links/:code` | Returns the link and current click count without recording a visit. |
+| `GET /s/:code` | Increments the count and redirects with HTTP 302. |
+
+Successful JSON responses wrap `code`, `url`, `shortUrl`, `createdAt` and `clicks` in `data`. Invalid URLs and embedded credentials return 400. Unknown codes return 404. Errors use `{"error":"message"}`.
+
+## Tests
+
+Run `npm test` for isolated Node.js route tests in `server/test/`. The live test in `tests/integration/` is skipped by default. To include it, start the app and run these commands in a second PowerShell terminal.
+
+~~~powershell
+$env:RUN_INTEGRATION = '1'
+npm test
+Remove-Item Env:RUN_INTEGRATION
+~~~
+
+The live test creates one link on http://localhost:3000 and checks the redirect without visiting the destination. Set `TEST_ORIGIN` to test a different local origin.
